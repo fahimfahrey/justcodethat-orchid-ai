@@ -60,6 +60,39 @@ function extractJson(text: string): unknown {
   }
 }
 
+export type AnalysisFormState = {
+  status: 'idle' | 'ok' | 'error';
+  log?: string;
+  analysis?: PlantAnalysis;
+  error?: string;
+  submittedAt?: number;
+};
+
+export const initialAnalysisState: AnalysisFormState = { status: 'idle' };
+
+export async function analyzePlantLogAction(
+  _prev: AnalysisFormState,
+  formData: FormData,
+): Promise<AnalysisFormState> {
+  const log = String(formData.get('log') ?? '');
+  try {
+    const analysis = await analyzePlantLog(log);
+    return {
+      status: 'ok',
+      log: log.trim(),
+      analysis,
+      submittedAt: Date.now(),
+    };
+  } catch (err) {
+    return {
+      status: 'error',
+      log: log.trim(),
+      error: err instanceof Error ? err.message : 'Analysis failed.',
+      submittedAt: Date.now(),
+    };
+  }
+}
+
 export async function analyzePlantLog(log: string): Promise<PlantAnalysis> {
   if (typeof log !== 'string') {
     throw new Error('Plant log must be text.');

@@ -108,6 +108,20 @@ export function TopBar() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // Inbound notifications from elsewhere in the app (e.g. AI Botanist results)
+  useEffect(() => {
+    function onNotif(e: Event) {
+      const detail = (e as CustomEvent<NotificationItem>).detail;
+      if (!detail || typeof detail.id !== "string") return;
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === detail.id)) return prev;
+        return [detail, ...prev];
+      });
+    }
+    window.addEventListener("orchid:notification", onNotif);
+    return () => window.removeEventListener("orchid:notification", onNotif);
+  }, []);
+
   const markAllRead = () =>
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
 
