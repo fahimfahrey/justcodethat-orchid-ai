@@ -91,3 +91,8 @@ export async function getAllAiAnalyses(): Promise<AiAnalysisRecord[]> {
   const db = await getDB();
   return db.getAll(ANALYSES_STORE);
 }
+
+export async function deleteAiAnalysis(id: number): Promise<void> {
+  const db = await getDB();
+  return db.delete(ANALYSES_STORE, id);
+}
