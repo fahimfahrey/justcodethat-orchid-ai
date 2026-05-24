@@ -1,5 +1,7 @@
 'use server';
 
+import { headers } from 'next/headers';
+
 export type PlantAnalysis = {
   healthScore: number;
   nextWateringDays: number;
@@ -105,39 +107,30 @@ export async function analyzePlantLog(log: string): Promise<PlantAnalysis> {
     throw new Error('Plant log is too long. Please shorten it.');
   }
 
-  const endpoint = process.env.AI_API_URL;
-  const apiKey = process.env.AI_API_KEY;
-  const model = process.env.AI_MODEL;
-
-  if (!endpoint || !apiKey || !model) {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  const proto = h.get('x-forwarded-proto') ?? 'http';
+  if (!host) {
     throw new Error('AI-Powered analysis is not configured.');
   }
+  const endpoint = `${proto}://${host}/api/ai`;
 
   let response: Response;
   try {
     response = await fetch(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: entry },
         ],
+        max_tokens: 512,
       }),
       cache: 'no-store',
     });
   } catch {
     throw new Error('AI-Powered analysis is temporarily unavailable.');
-  }
-
-  if (!response.ok) {
-    throw new Error('AI-Powered analysis failed. Please try again.');
   }
 
   let payload: unknown;
@@ -147,11 +140,12 @@ export async function analyzePlantLog(log: string): Promise<PlantAnalysis> {
     throw new Error('AI response was not readable.');
   }
 
-  const content =
-    (payload as { choices?: Array<{ message?: { content?: string } }> })
-      ?.choices?.[0]?.message?.content ??
-    (payload as { output_text?: string })?.output_text ??
-    (typeof payload === 'string' ? payload : '');
+  if (!response.ok || !(payload as { success?: boolean })?.success) {
+    throw new Error('AI-Powered analysis failed. Please try again.');
+  }
+
+  const data = (payload as { data?: { result?: { response?: string } } }).data;
+  const content = data?.result?.response;
 
   if (!content || typeof content !== 'string') {
     throw new Error('AI response was empty.');
