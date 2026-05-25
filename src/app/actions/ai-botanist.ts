@@ -1,12 +1,7 @@
 'use server';
 
 import { headers } from 'next/headers';
-
-export type PlantAnalysis = {
-  healthScore: number;
-  nextWateringDays: number;
-  advice: string;
-};
+import type { AnalysisFormState, PlantAnalysis } from './ai-botanist.types';
 
 const SYSTEM_PROMPT = `You are an AI-Powered plant care analyst specialising in epiphytic orchids grown in coconut husk and similar bark/airy media. Read the keeper's plain-text condition log and respond with a single JSON object — no prose, no markdown, no code fences.
 
@@ -61,16 +56,6 @@ function extractJson(text: string): unknown {
     throw new Error('AI response was not valid JSON.');
   }
 }
-
-export type AnalysisFormState = {
-  status: 'idle' | 'ok' | 'error';
-  log?: string;
-  analysis?: PlantAnalysis;
-  error?: string;
-  submittedAt?: number;
-};
-
-export const initialAnalysisState: AnalysisFormState = { status: 'idle' };
 
 export async function analyzePlantLogAction(
   _prev: AnalysisFormState,

@@ -2,12 +2,12 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { analyzePlantLogAction } from "@/app/actions/ai-botanist";
 import {
-  analyzePlantLogAction,
   initialAnalysisState,
   type AnalysisFormState,
   type PlantAnalysis,
-} from "@/app/actions/ai-botanist";
+} from "@/app/actions/ai-botanist.types";
 import { saveAiAnalysis } from "@/lib/db";
 
 const NOTIFICATION_EVENT = "orchid:notification";

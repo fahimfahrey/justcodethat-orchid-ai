@@ -1,9 +1,11 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
 const DB_NAME = 'JustCodeThat_OrchidDB';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const LOGS_STORE = 'plantLogs';
 const ANALYSES_STORE = 'aiAnalyses';
+const SETTINGS_STORE = 'settings';
+const SETTINGS_KEY = 1;
 
 export interface PlantLog {
   id?: number;
@@ -22,6 +24,26 @@ export interface AiAnalysisRecord {
   createdAt: string;
 }
 
+export interface Settings {
+  id: typeof SETTINGS_KEY;
+  displayName: string;
+  email: string;
+  timezone: string;
+  units: string;
+  notificationCadence: string;
+  dataExport: string;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  id: SETTINGS_KEY,
+  displayName: 'Muhammad Fahim',
+  email: 'muhammad.fahim@epiphytica.house',
+  timezone: 'Asia/Dhaka · UTC+06',
+  units: 'Metric · °C · mm',
+  notificationCadence: 'Twice daily · 07:00, 18:00',
+  dataExport: 'CSV · JSON · iCal',
+};
+
 interface OrchidDBSchema extends DBSchema {
   [LOGS_STORE]: {
     key: number;
@@ -32,6 +54,10 @@ interface OrchidDBSchema extends DBSchema {
     key: number;
     value: AiAnalysisRecord;
     indexes: { 'by-created': string };
+  };
+  [SETTINGS_STORE]: {
+    key: number;
+    value: Settings;
   };
 }
 
@@ -58,6 +84,9 @@ function getDB(): Promise<IDBPDatabase<OrchidDBSchema>> {
             autoIncrement: true,
           });
           store.createIndex('by-created', 'createdAt');
+        }
+        if (oldVersion < 3) {
+          db.createObjectStore(SETTINGS_STORE, { keyPath: 'id' });
         }
       },
     });
@@ -95,4 +124,22 @@ export async function getAllAiAnalyses(): Promise<AiAnalysisRecord[]> {
 export async function deleteAiAnalysis(id: number): Promise<void> {
   const db = await getDB();
   return db.delete(ANALYSES_STORE, id);
+}
+
+export async function getSettings(): Promise<Settings> {
+  const db = await getDB();
+  const existing = await db.get(SETTINGS_STORE, SETTINGS_KEY);
+  if (existing) return existing;
+  await db.put(SETTINGS_STORE, DEFAULT_SETTINGS);
+  return DEFAULT_SETTINGS;
+}
+
+export async function saveSettings(
+  partial: Partial<Omit<Settings, 'id'>>,
+): Promise<Settings> {
+  const db = await getDB();
+  const current = (await db.get(SETTINGS_STORE, SETTINGS_KEY)) ?? DEFAULT_SETTINGS;
+  const next: Settings = { ...current, ...partial, id: SETTINGS_KEY };
+  await db.put(SETTINGS_STORE, next);
+  return next;
 }
